@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wielka przygoda Pokémon</title>
+<style>
+  :root { --ink:#24304a; --blue:#4b8ee8; --yellow:#ffd84d; --green:#62c878; }
+  * { box-sizing:border-box }
+  body {
+    margin:0; min-height:100vh; color:var(--ink);
+    font-family: "Trebuchet MS", system-ui, sans-serif;
+    background:linear-gradient(#8ed8ff 0 42%, #b9ef9c 42% 100%);
+    display:flex; justify-content:center; padding:18px;
+  }
+  .game { width:min(900px,100%); }
+  header { text-align:center; }
+  h1 { margin:5px 0; font-size:clamp(2rem,6vw,3.3rem); color:#e33c42; text-shadow:2px 3px #fff, 4px 5px #25324d; }
+  .subtitle { font-weight:800; font-size:1.05rem; }
+  .panel { background:#fffdf1; border:4px solid #293754; border-radius:22px; padding:18px; box-shadow:0 7px 0 #293754; margin:15px 0; }
+  .topline { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .badge { background:#fff0a8; border:2px solid #e8b82e; padding:8px 13px; border-radius:30px; font-weight:900; }
+  #scene { min-height:235px; border:4px solid #4d9b59; border-radius:18px; overflow:hidden; position:relative; text-align:center; padding:18px; background:linear-gradient(#b8eaff 0 60%,#7ed16f 60%); }
+  #scene:before { content:"☁️       ☁️"; position:absolute; top:10px; left:15px; right:15px; font-size:25px; letter-spacing:35px; opacity:.8; pointer-events:none; }
+  #creature { font-size:clamp(5rem,15vw,8rem); line-height:1.25; position:relative; animation:bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform:translateY(-9px) rotate(3deg) } }
+  #creatureName { font-size:1.6rem; font-weight:1000; margin:2px; }
+  #message { font-size:1.12rem; font-weight:800; min-height:52px; text-align:center; margin:12px 0 3px; }
+  .buttons { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
+  button { border:0; border-radius:15px; padding:13px 18px; font-size:1rem; font-weight:900; cursor:pointer; color:#20304a; background:#ffd84d; box-shadow:0 4px 0 #c49319; transition:transform .08s; }
+  button:active { transform:translateY(3px); box-shadow:0 1px 0 #c49319; }
+  button.blue { background:#82c3ff; box-shadow:0 4px 0 #3877bd; }
+  button.green { background:#8be49b; box-shadow:0 4px 0 #38944e; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .section-title { margin:0 0 10px; font-size:1.25rem; }
+  .collection { display:grid; grid-template-columns:repeat(auto-fit,minmax(115px,1fr)); gap:10px; }
+  .slot { background:#f0f6ff; border:2px solid #b8cce8; border-radius:15px; padding:10px 5px; text-align:center; min-height:105px; }
+  .slot .emoji { font-size:2.4rem; }
+  .slot strong { display:block; }
+  .slot small { color:#52617c; }
+  .empty { color:#7a8497; padding-top:18px; }
+  .hint { font-size:.9rem; text-align:center; color:#52617c; margin:10px 0 0; }
+  .overlay { position:fixed; inset:0; display:none; place-items:center; padding:18px; background:#17233acc; }
+  .dialog { max-width:500px; width:100%; text-align:center; background:#fffdf1; border:5px solid #293754; border-radius:24px; padding:24px; box-shadow:0 8px 0 #111b30; }
+  .dialog .big { font-size:4rem; }
+  .dialog h2 { margin:5px; }
+  @media (max-width:520px) { body{padding:10px} .panel{padding:13px} button{flex:1 1 42%} }
+</style>
+</head>
+<body>
+<main class="game">
+  <header>
+    <h1>Pokémon!</h1>
+    <div class="subtitle">Wielka przygoda małego trenera ⭐</div>
+  </header>
+
+  <section class="panel">
+    <div class="topline">
+      <div class="badge">🏅 Odznaki: <span id="badges">0</span>/5</div>
+      <div class="badge">🎒 Pokéballe: <span id="balls">5</span></div>
+      <div class="badge">💛 Drużyna: <span id="teamCount">0</span>/6</div>
+    </div>
+    <div id="scene">
+      <div id="creature">🌿</div>
+      <div id="creatureName">Zielona Łąka</div>
+    </div>
+    <div id="message" aria-live="polite">Cześć, trenerze! Wybierz swojego pierwszego Pokémona.</div>
+    <div class="buttons" id="actions">
+      <button onclick="chooseStarter('Pikachu')">⚡ Pikachu</button>
+      <button onclick="chooseStarter('Charmander')">🔥 Charmander</button>
+      <button onclick="chooseStarter('Squirtle')">💧 Squirtle</button>
+      <button onclick="chooseStarter('Bulbasaur')">🌱 Bulbasaur</button>
+    </div>
+    <p class="hint">Wskazówka: szukaj Pokémonów, osłabiaj je zabawą i łap do drużyny!</p>
+  </section>
+
+  <section class="panel">
+    <h2 class="section-title">🎒 Twoja drużyna</h2>
+    <div class="collection" id="collection"><div class="empty">Twoja drużyna czeka na pierwszego Pokémona!</div></div>
+  </section>
+
+  <section class="panel">
+    <h2 class="section-title">🗺️ Co robimy dalej?</h2>
+    <div class="buttons">
+      <button class="green" id="explore" onclick="explore()" disabled>🌾 Szukaj Pokémona</button>
+      <button class="blue" id="play" onclick="playGame()" disabled>🎾 Pobaw się</button>
+      <button onclick="throwBall()" id="catch" disabled>🔴 Rzuć Pokéballem</button>
+      <button class="blue" onclick="rest()">💚 Odpocznij</button>
+    </div>
+    <p class="hint">Złap 5 różnych Pokémonów, aby zdobyć wszystkie odznaki!</p>
+  </section>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="dialog">
+    <div class="big">🏆🎉</div>
+    <h2>Wspaniała przygoda!</h2>
+    <p>Udało Ci się zebrać 5 Pokémonów! Jesteś świetnym trenerem!</p>
+    <button onclick="closeWin()">Hurra!</button>
+  </div>
+</div>
+
+<script>
+const data = {
+ Pikachu:{emoji:"⚡",type:"elektryczny"}, Charmander:{emoji:"🔥",type:"ognisty"},
+ Squirtle:{emoji:"🐢",type:"wodny"}, Bulbasaur:{emoji:"🌱",type:"trawiasty"},
+ Eevee:{emoji:"🦊",type:"normalny"}, Jigglypuff:{emoji:"🎤",type:"baśniowy"},
+ Psyduck:{emoji:"🦆",type:"wodny"}, Meowth:{emoji:"🐱",type:"normalny"},
+ Snorlax:{emoji:"😴",type:"normalny"}, Vulpix:{emoji:"🦊",type:"ognisty"},
+ Oddish:{emoji:"🌼",type:"trawiasty"}, Magikarp:{emoji:"🐟",type:"wodny"},
+ Pidgey:{emoji:"🐦",type:"latający"}, Gengar:{emoji:"👻",type:"duch"}
+};
+const names = Object.keys(data);
+let team=[], balls=5, current=null, played=false, badges=0, found=new Set();
+const $=id=>document.getElementById(id);
+function update(){
+ $('balls').textContent=balls; $('teamCount').textContent=team.length; $('badges').textContent=badges;
+ $('collection').innerHTML=team.length?team.map(n=>`<div class="slot"><div class="emoji">${data[n].emoji}</div><strong>${n}</strong><small>${data[n].type}</small></div>`).join(''):'<div class="empty">Twoja drużyna czeka na pierwszego Pokémona!</div>';
+ $('explore').disabled=team.length===0 || !!current;
+ $('play').disabled=!current || played;
+ $('catch').disabled=!current || !played || balls<=0 || team.length>=6;
+}
+function show(n, message){
+ current=n; played=false;
+ $('creature').textContent=data[n].emoji; $('creatureName').textContent=n;
+ $('message').textContent=message; update();
+}
+function chooseStarter(n){
+ if(team.length) return;
+ team.push(n); found.add(n);
+ $('actions').innerHTML='<button class="green" onclick="begin()">🚀 Ruszaj na przygodę!</button>';
+ $('message').textContent=`${n} dołącza do Ciebie! To początek wielkiej przygody.`;
+ update();
+}
+function begin(){
+ $('message').textContent='Wspaniale! Wyruszaj na łąkę i poznawaj nowych przyjaciół.';
+ update();
+}
+function explore(){
+ if(current || team.length===0) return;
+ let choices=names.filter(n=>!team.includes(n));
+ if(!choices.length) choices=names;
+ const n=choices[Math.floor(Math.random()*choices.length)];
+ show(n,`Ojej! Spotykasz Pokémon ${n}! Pobaw się z nim, a potem spróbuj go złapać.`);
+}
+function playGame(){
+ if(!current || played) return;
+ played=true;
+ $('message').textContent=`${current} świetnie się bawi! Teraz możesz spróbować złapać go Pokéballem.`;
+ update();
+}
+function throwBall(){
+ if(!current || !played || balls<=0 || team.length>=6) return;
+ balls--;
+ // Friendly, generous catch chance for a young player.
+ if(Math.random()<0.82){
+   const n=current; team.push(n); found.add(n);
+   $('message').textContent=`Plum! ${n} jest w Twojej drużynie! Ale super!`;
+   current=null; played=false;
+   badges=Math.min(5,found.size-1);
+   if(badges===5) $('overlay').style.display='grid';
+ } else {
+   $('message').textContent=`Ojej, ${current} uciekł! Nic się nie stało — spróbuj jeszcze raz.`;
+   current=null; played=false;
+ }
+ update();
+}
+function rest(){
+ balls=Math.min(5,balls+1);
+ $('message').textContent='Chwila odpoczynku! Odzyskujesz 1 Pokéball. 💚';
+ update();
+}
+function closeWin(){ $('overlay').style.display='none'; }
+update();
+</script>
+</body>
+</html>
